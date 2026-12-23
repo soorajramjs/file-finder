@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="token" content="{{TOKEN}}">
+<title>File Finder</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>File Finder</h1>
+    <button id="fresh" type="button">New search</button>
+  </header>
+  <div id="talk" aria-live="polite"></div>
+  <form id="form">
+    <div id="narrow" hidden>
+      <button type="button">only PDFs</button><button type="button">only slides</button><button type="button">only excel</button><button type="button">from this month</button>
+    </div>
+    <label for="q">What do you remember about it?</label>
+    <div class="ask"><input id="q" autocomplete="off" maxlength="500" placeholder="that deck about…" autofocus><button>Find</button></div>
+  </form>
+  <footer><span id="status" role="status">Starting…</span><button id="again" type="button">Check for new files</button></footer>
+</aside>
+<main id="mat" tabindex="-1"></main>
+</body>
+</html>

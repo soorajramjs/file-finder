@@ -1,0 +1,14 @@
+# The private index: names and text from my own files. Never goes to GitHub.
+/data/
+*.db
+*.db-*
+*.log
+
+# Personal folder list
+/config.json
+.env*
+!.env.example
+
+__pycache__/
+*.pyc
+.venv/
