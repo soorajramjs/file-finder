@@ -178,7 +178,7 @@ class Finder:
         finally:
             db.close()
 
-    def ask(self, q, before=None, limit=5):
+    def ask(self, q, before=None, limit=9):
         t0 = time.time()
         p = parse(q)
         narrowed = False
@@ -255,11 +255,12 @@ class Finder:
             score += (0.3 if p["exts"] and kind_ok else 0) + (0.15 if p["span"] and date_ok else 0)
             scored.append((score, has.get(same, 0) / (weights or 1), m, same))
         scored.sort(reverse=True)
-        scored = [s for s in scored if s[0] >= 0.4 * scored[0][0]]      # five good guesses or fewer, no padding
+        scored = [s for s in scored if s[0] >= 0.4 * scored[0][0]]      # drop the weak tail, so the count means something
         # versions of one document share a place in the list; the best match leads
-        lead, kept = {}, []
+        lead, kept, seen = {}, [], set()
         for s in scored:
             v = version_of(groups[s[3]][0]["name"])
+            seen.add(v)
             if v in lead:
                 lead[v].extend(groups[s[3]])
             elif len(kept) < limit:
@@ -269,8 +270,8 @@ class Finder:
         for score, cover, m, same, v in kept:
             hit = words.get(same)
             out.append(self._card(db, groups[same], score, (hit[1], match) if hit else None, piece.get(same), in_kind, in_span, lead[v]))
-        strong = bool(scored) and any(c >= 0.6 or m >= 0.55 for _, c, m, _ in scored[:limit])
-        return {"results": out, "total": len(scored), "fixes": fixes, "strong": strong, "marks": terms}
+        strong = bool(scored) and any(c >= 0.6 or m >= 0.55 for _, c, m, _ in scored[:5])
+        return {"results": out, "total": len(seen), "fixes": fixes, "strong": strong, "marks": terms}
 
     def _card(self, db, group, score, hit, piece, in_kind, in_span, versions=()):
         # of the repeat copies, lead with the newest one that fits what was asked

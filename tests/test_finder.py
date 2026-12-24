@@ -92,6 +92,12 @@ class Crawl(unittest.TestCase):
         r = self.f.ask("umbrella demand")["results"]
         self.assertEqual((len(r), r[0]["copies"]), (1, 2))
 
+    def test_more_results(self):
+        few, all_ = self.f.ask("agreement plan ledger", limit=1), self.f.ask("agreement plan ledger", limit=50)
+        self.assertEqual(len(few["results"]), 1)
+        self.assertEqual(few["total"], len(all_["results"]))
+        self.assertEqual(few["results"][0]["id"], all_["results"][0]["id"])
+
     def test_spelling(self):
         self.assertEqual(self.first("biscut launch"), "Deck.pptx")
 
@@ -148,6 +154,7 @@ class Crawl(unittest.TestCase):
             call("POST", "/api/open", json.dumps({"id": ids["tool.exe"]}), **good)
             self.assertEqual([o[0] for o in opened], ["open", "show"])      # programs are never launched
             self.assertEqual(call("POST", "/api/open", '{"id":99999}', **good)[0], 404)
+            self.assertEqual(call("POST", "/api/quit", "{}")[0], 403)
         finally:
             server.subprocess.Popen, config.PORT = real_popen, was
             if real_open:

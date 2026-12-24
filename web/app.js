@@ -91,7 +91,7 @@ function card(f, terms, lead) {
   return c;
 }
 
-function lay(cards, terms, title) {
+function lay(cards, terms, title, total = cards.length, more = null) {
   mat.replaceChildren();
   if (title) mat.append(el('h2', 'title', title));
   if (!cards.length) return mat.append(el('p', 'bare', 'Nothing on the mat. Try another word you remember, or drop the file type or date.'));
@@ -99,6 +99,24 @@ function lay(cards, terms, title) {
   const rest = el('div', 'rest');
   cards.slice(title ? 0 : 1).forEach(f => rest.append(card(f, terms, false)));
   mat.append(rest);
+  if (total > cards.length && more) {
+    let shown = cards.length;
+    const foot = el('div', 'more'), count = el('p', '', `Showing ${shown} of ${total}, best match first`), b = el('button', '', 'Show more');
+    b.type = 'button';
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const next = (await more(shown + 12)).slice(shown);
+        next.forEach(f => rest.append(card(f, terms, false)));
+        shown += next.length;
+        count.textContent = `Showing ${shown} of ${total}, best match first`;
+        if (shown >= total || !next.length) b.remove();
+      } catch (e) { count.textContent = e.message; }
+      b.disabled = false;
+    };
+    foot.append(count, b);
+    mat.append(foot);
+  }
   mat.scrollTop = 0;
 }
 
@@ -115,11 +133,13 @@ async function ask(text) {
   const pick = () => { talk.querySelectorAll('.turn').forEach(t => t.toggleAttribute('data-on', t === turn)); };
   pick();
   try {
-    const r = await api('ask', {text, before});
+    const asked = before;
+    const r = await api('ask', {text, before: asked});
+    const more = async limit => (await api('ask', {text, before: asked, limit})).results;
     say.textContent = r.say;
     const c = r.context, useful = c.terms.length || c.exts || c.span;
     if (useful) before = c;
-    const show = () => { pick(); if (useful) { before = c; lay(r.results, r.marks || c.terms, null); } };
+    const show = () => { pick(); if (useful) { before = c; lay(r.results, r.marks || c.terms, null, r.total, more); } };
     turn.onclick = () => { showing++; show(); };      // an earlier question brings its papers back
     if (mine === showing) show();
     $('#narrow').hidden = !before;

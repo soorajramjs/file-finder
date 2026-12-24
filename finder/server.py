@@ -1,10 +1,12 @@
 """A tiny web server that only this computer can reach."""
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
 import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -86,12 +88,15 @@ def make_handler(finder):
                 n = int(self.headers.get("Content-Length", 0))
                 d = json.loads(self.rfile.read(min(n, 100_000)) or b"{}")
                 if self.path == "/api/ask":
-                    return self.send(200, finder.ask(str(d["text"])[:500], d.get("before")))
+                    return self.send(200, finder.ask(str(d["text"])[:500], d.get("before"), min(200, max(1, int(d.get("limit", 9))))))
                 if self.path == "/api/status":
                     return self.send(200, {"files": len(finder.files), "unique": len(finder.groups), "ready": finder.ready, **state})
                 if self.path == "/api/refresh":
                     threading.Thread(target=crawl, args=(finder,), daemon=True).start()
                     return self.send(200, {"ok": True})
+                if self.path == "/api/quit":
+                    self.send(200, {"ok": True})
+                    return threading.Thread(target=self.server.shutdown, daemon=True).start()
                 if self.path == "/api/recent":
                     return self.send(200, finder.recent())
                 if self.path == "/api/preview":
@@ -119,17 +124,44 @@ def make_handler(finder):
     return H
 
 
+def replace_running():
+    """If a copy is already open, ask it to stop, so starting again always gives the current version."""
+    base = f"http://127.0.0.1:{config.PORT}"
+    try:
+        page = urllib.request.urlopen(base + "/", timeout=3).read().decode("utf-8", "ignore")
+    except OSError:
+        return True                     # nothing is running
+    token = re.search(r'name="token" content="([^"]+)"', page)
+    if not token:
+        return False                    # some other program is using this port
+    try:
+        urllib.request.urlopen(urllib.request.Request(base + "/api/quit", b"{}", {"X-Token": token[1]}), timeout=3)
+    except OSError:
+        return False
+    for _ in range(50):
+        time.sleep(0.1)
+        try:
+            urllib.request.urlopen(base + "/icon.svg", timeout=1).close()
+        except OSError:
+            return True
+    return False
+
+
 def serve(open_browser=False):
     url = f"http://127.0.0.1:{config.PORT}/"
-    ThreadingHTTPServer.allow_reuse_address = False     # a second copy should fail, not share the port
+    stuck = f"Couldn't start: an older copy, or another program, is using port {config.PORT}. Close its window and try again."
+    if not replace_running():
+        raise SystemExit(stuck)
+    ThreadingHTTPServer.allow_reuse_address = False     # two copies must never share the port
+    finder = Finder()
     try:
-        finder = Finder()
         srv = ThreadingHTTPServer(("127.0.0.1", config.PORT), make_handler(finder))
     except OSError:
-        print("The finder is already running at", url)
-        return webbrowser.open(url) if open_browser else None
+        raise SystemExit(stuck)
     threading.Thread(target=background, args=(finder,), daemon=True).start()
     print("File finder is running at", url, "- close this window to stop it.", flush=True)
     if open_browser:
         webbrowser.open(url)
     srv.serve_forever()
+    srv.server_close()
+    print("Stopped, because a newer copy was started.", flush=True)

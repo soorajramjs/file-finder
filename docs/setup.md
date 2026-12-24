@@ -3,7 +3,7 @@
 You need Windows and Python 3.11 or newer.
 
 1. **Install the four libraries:** `pip install -r requirements.txt`
-2. **Get the meaning model:** `python -m finder setup`. It uses a copy already on the computer if there is one. If not, it downloads about 130 MB, once. This is the only step that goes online.
+2. **Get the meaning model:** `python -m finder setup`. It uses a copy already on the computer if there is one. If not, it downloads about 130 MB, once. After these two steps, nothing goes online.
 3. **Start it:** double-click `Find my files.bat`, or run `python -m finder serve --open`.
 
 Close the black window to stop it.
